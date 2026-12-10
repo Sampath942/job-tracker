@@ -1,16 +1,28 @@
 from sqlmodel import Session, select
-from internal.models.roletype import RoleType
 
-def get_or_create_roletype(session: Session, role_type: str) -> RoleType:
-    # Check if the role type already exists in the database
-    statement = select(RoleType).where(RoleType.name == role_type)
+from internal.models.roletype import (
+    ROLE_TYPE_CODE_TO_ENUM,
+    RoleType,
+    RoleTypeCode,
+    RoleTypeEnum,
+)
+
+
+def get_or_create_roletype(
+    session: Session, role_type: RoleTypeEnum | RoleTypeCode
+) -> RoleType:
+    roletype_enum = (
+        ROLE_TYPE_CODE_TO_ENUM[role_type]
+        if isinstance(role_type, RoleTypeCode)
+        else RoleTypeEnum(role_type)
+    )
+    statement = select(RoleType).where(RoleType.name == roletype_enum)
 
     existing_roletype = session.exec(statement).first()
     if existing_roletype:
         return existing_roletype
 
-    # If the role type doesn't exist, create a new one
-    new_roletype = RoleType(name=role_type)
+    new_roletype = RoleType(name=roletype_enum)
     session.add(new_roletype)
-    session.flush() 
+    session.flush()
     return new_roletype

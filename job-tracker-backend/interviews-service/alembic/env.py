@@ -11,13 +11,9 @@ from internal.config.config import settings
 from internal.models.interviews import Interview
 from internal.models.company import Company
 from internal.models.focusarea import FocusArea
-from internal.models.interview_company import InterviewCompany
-from internal.models.interview_feedback import InterviewFeedback
 from internal.models.interview_focusarea import InterviewFocusArea
 from internal.models.interview_question_answer import InterviewQuestionAnswer
-from internal.models.interview_role import InterviewRole
 from internal.models.interview_roletype import InterviewRoleType
-from internal.models.interview_status import InterviewStatus
 from internal.models.role import Role
 from internal.models.roletype import RoleType
 from internal.models.status import Status
@@ -51,24 +47,8 @@ if database_url:
 target_metadata = SQLModel.metadata
 
 
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
-
-
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode.
-
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
-
-    Calls to context.execute() here emit the given string to the
-    script output.
-
-    """
+    """Run migrations in 'offline' mode."""
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
@@ -82,12 +62,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
-
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
-
-    """
+    """Run migrations in 'online' mode."""
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
