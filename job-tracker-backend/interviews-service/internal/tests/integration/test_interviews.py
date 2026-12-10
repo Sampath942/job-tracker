@@ -29,11 +29,16 @@ def test_create_interview(client, get_test_engine):
             "role_type": 2,
             "status": 3,
             "focus_areas": ["Go", "PostgreSQL"],
-            "questions": [
-                "Explain database indexing",
-                "Explain an issue you fixed in production",
+            "question_answers": [
+                {
+                    "question": "Explain database indexing",
+                    "answer": "Indexes can accelerate lookups.",
+                },
+                {
+                    "question": "Explain an issue you fixed in production",
+                    "answer": "",
+                },
             ],
-            "answers": ["Indexes can accelerate lookups.", ""],
             "feedback": (
                 "The interviewer asked about "
                 "O'Reilly's database design."
@@ -69,7 +74,12 @@ def test_create_interview(client, get_test_engine):
             "go",
             "postgresql",
         }
-        assert len(interviews[0].question_answers) == 2
+        assert sorted(
+            (qa.question, qa.answer) for qa in interviews[0].question_answers
+        ) == [
+            ("Explain an issue you fixed in production", ""),
+            ("Explain database indexing", "Indexes can accelerate lookups."),
+        ]
 
 
 def test_create_interview_missing_company_name(client):
@@ -238,36 +248,36 @@ def test_create_interview_wrong_format_job_link(client):
     assert response.status_code == 422
 
 
-def test_create_interview_wrong_format_questions(client):
+@pytest.mark.parametrize(
+    "bad_question_answers",
+    [
+        "Explain your projects",
+        ["Explain your projects"],
+        {"question": "Explain your projects", "answer": "Golang"},
+        [{"question": 123, "answer": "Golang"}],
+        [{"question": "Explain your projects", "answer": 123}],
+        [{"question": "Explain your projects", "answer": None}],
+        [{"question": None, "answer": "Golang"}],
+    ],
+)
+def test_create_interview_wrong_format_question_answers(
+    client, get_test_engine, bad_question_answers
+):
     payload = {
         "company_name": "Google",
         "role": "Backend Developer",
         "role_type": 2,
         "status": 1,
         "date_of_interview": "2026-10-21",
-        "questions": "Explain your projects",
-        "answers": ["Golang based project"],
+        "question_answers": bad_question_answers,
     }
 
     response = client.post("/api/v1/interviews", json=payload)
 
     assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_answers(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-        "questions": ["Explain your projects"],
-        "answers": "Golang based project",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
+    with Session(get_test_engine) as session:
+        assert session.exec(select(Interview)).all() == []
+        assert session.exec(select(InterviewQuestionAnswer)).all() == []
 
 
 def test_create_interview_wrong_format_feedback(client):
@@ -307,8 +317,7 @@ def test_create_interview_rolls_back_on_mid_transaction_failure(
         "role_type": 2,
         "status": 1,
         "focus_areas": ["Rollback Test Focus"],
-        "questions": [],
-        "answers": [],
+        "question_answers": [],
     }
 
     # TestClient normally re-raises unhandled application exceptions.
@@ -486,8 +495,9 @@ def test_interview_relationships_and_cascade_delete(client, get_test_engine):
             "status": 2,
             "date_of_interview": "2026-10-25",
             "focus_areas": ["Distributed Systems", "Python"],
-            "questions": ["Describe consensus"],
-            "answers": ["Raft and Paxos"],
+            "question_answers": [
+                {"question": "Describe consensus", "answer": "Raft and Paxos"}
+            ],
             "feedback": "Great technical discussion",
         },
     )
@@ -516,3 +526,178 @@ def test_interview_relationships_and_cascade_delete(client, get_test_engine):
         assert len(session.exec(select(Status)).all()) == 1
         assert len(session.exec(select(RoleType)).all()) == 1
         assert len(session.exec(select(FocusArea)).all()) == 2
+
+
+QA_BASE_PAYLOAD = {
+    "company_name": "Google",
+    "role": "Backend Developer",
+    "role_type": 2,
+    "status": 2,
+    "date_of_interview": "2026-10-21",
+}
+
+
+def _stored_question_answers(engine, interview_id):
+    with Session(engine) as session:
+        rows = session.exec(
+            select(InterviewQuestionAnswer)
+            .where(InterviewQuestionAnswer.interview_id == interview_id)
+            .order_by(column("id"))
+        ).all()
+        return [(row.question, row.answer) for row in rows]
+
+
+def test_create_interview_question_answers_keep_pairing_and_order(
+    client, get_test_engine
+):
+    pairs = [
+        ("Explain database indexing", "B-trees speed up lookups"),
+        ("What is a deadlock?", "Two transactions waiting on each other"),
+        ("Explain CAP theorem", "Consistency, availability, partition tolerance"),
+    ]
+    response = client.post(
+        "/api/v1/interviews",
+        json={
+            **QA_BASE_PAYLOAD,
+            "question_answers": [
+                {"question": q, "answer": a} for q, a in pairs
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+    assert _stored_question_answers(get_test_engine, response.json()["id"]) == pairs
+
+
+def test_create_interview_question_without_answer_defaults_to_empty(
+    client, get_test_engine
+):
+    response = client.post(
+        "/api/v1/interviews",
+        json={
+            **QA_BASE_PAYLOAD,
+            "question_answers": [
+                {"question": "Answered question", "answer": "My answer"},
+                {"question": "Unanswered question"},
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+    assert _stored_question_answers(get_test_engine, response.json()["id"]) == [
+        ("Answered question", "My answer"),
+        ("Unanswered question", ""),
+    ]
+
+
+@pytest.mark.parametrize(
+    "extra", [{}, {"question_answers": []}], ids=["omitted", "empty_list"]
+)
+def test_create_interview_without_question_answers(client, get_test_engine, extra):
+    response = client.post("/api/v1/interviews", json={**QA_BASE_PAYLOAD, **extra})
+
+    assert response.status_code == 201
+    assert _stored_question_answers(get_test_engine, response.json()["id"]) == []
+
+
+@pytest.mark.parametrize(
+    "bad_pair",
+    [
+        {"answer": "Answer without a question"},
+        {"question": "", "answer": "Empty question"},
+        {"question": "   ", "answer": "Whitespace question"},
+        {"question": "Q", "answer": "A", "unexpected": "field"},
+    ],
+    ids=["missing_question", "empty_question", "blank_question", "extra_key"],
+)
+def test_create_interview_rejects_invalid_question_answer_pair(
+    client, get_test_engine, bad_pair
+):
+    response = client.post(
+        "/api/v1/interviews",
+        json={
+            **QA_BASE_PAYLOAD,
+            "question_answers": [
+                {"question": "Valid question", "answer": "Valid answer"},
+                bad_pair,
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    # The whole request is rejected; the valid pair must not be stored either.
+    with Session(get_test_engine) as session:
+        assert session.exec(select(Interview)).all() == []
+        assert session.exec(select(InterviewQuestionAnswer)).all() == []
+
+
+@pytest.mark.parametrize(
+    ("questions", "answers"),
+    [
+        (["q1", "q2", "q3"], ["a1"]),
+        (["q1"], ["a1", "a2", "a3"]),
+        (["q1", "q2"], []),
+        (["q1"], ["a1"]),
+    ],
+)
+def test_create_interview_rejects_legacy_questions_answers_fields(
+    client, get_test_engine, questions, answers
+):
+    # The old parallel-list format silently dropped unmatched items.
+    # It must now be rejected outright rather than ignored.
+    response = client.post(
+        "/api/v1/interviews",
+        json={**QA_BASE_PAYLOAD, "questions": questions, "answers": answers},
+    )
+
+    assert response.status_code == 422
+    with Session(get_test_engine) as session:
+        assert session.exec(select(Interview)).all() == []
+        assert session.exec(select(InterviewQuestionAnswer)).all() == []
+
+
+def test_create_interview_question_answers_rolled_back_on_failure(
+    client, monkeypatch, get_test_engine
+):
+    calls = {"count": 0}
+    original = add_interview_details_service.create_interview_question_answer
+
+    def fail_on_second_pair(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise RuntimeError("Simulated question answer failure")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(
+        add_interview_details_service,
+        "create_interview_question_answer",
+        fail_on_second_pair,
+    )
+
+    with pytest.raises(RuntimeError, match="Simulated question answer failure"):
+        client.post(
+            "/api/v1/interviews",
+            json={
+                **QA_BASE_PAYLOAD,
+                "question_answers": [
+                    {"question": "q1", "answer": "a1"},
+                    {"question": "q2", "answer": "a2"},
+                ],
+            },
+        )
+
+    with Session(get_test_engine) as session:
+        assert session.exec(select(Interview)).all() == []
+        assert session.exec(select(InterviewQuestionAnswer)).all() == []
+
+
+def test_create_interview_without_date_of_interview(client, get_test_engine):
+    payload = {k: v for k, v in QA_BASE_PAYLOAD.items() if k != "date_of_interview"}
+
+    response = client.post("/api/v1/interviews", json=payload)
+
+    assert response.status_code == 201
+    with Session(get_test_engine) as session:
+        interview = session.get(Interview, response.json()["id"])
+        assert interview is not None
+        assert interview.date_of_interview is None

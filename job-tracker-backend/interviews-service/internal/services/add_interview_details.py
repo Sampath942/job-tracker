@@ -101,14 +101,12 @@ def add_interview_details_service(
                 focus_area_id=focus_area_obj.id,
             )
 
-        for question, answer in zip(
-            interview_data.questions, interview_data.answers
-        ):
+        for question_answer in interview_data.question_answers:
             create_interview_question_answer(
                 session=session,
                 interview_id=interview.id,
-                question=question,
-                answer=answer,
+                question=question_answer.question,
+                answer=question_answer.answer,
             )
 
     return InterviewRead(id=interview.id)
