@@ -18,10 +18,10 @@ def add_interview_details(interview_create: InterviewCreate, session: Session = 
     return add_interview_details_service(interview_create, session)
 
 @router.patch("/{interview_id}")
-def update_interview_details(item_id: int, q: str | None = None):
+def update_interview_details(interview_id: int, q: str | None = None):
     return {"message": "Interview details updated successfully"}
 
 @router.delete("/{interview_id}")
-def delete_intervew_details(item_id: int, q: str | None = None):
+def delete_intervew_details(interview_id: int, q: str | None = None):
     return {"message": "Interview details deleted successfully"}
 
