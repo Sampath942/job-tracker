@@ -1,9 +1,5 @@
 import datetime
-from pathlib import Path
 
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
 import pytest
 import sqlalchemy as sa
 from sqlmodel import Session, column, select
@@ -82,217 +78,63 @@ def test_create_interview(client, get_test_engine):
         ]
 
 
-def test_create_interview_missing_company_name(client):
-    payload = {
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
+VALID_BASE_PAYLOAD = {
+    "company_name": "Google",
+    "role": "Backend Developer",
+    "role_type": 2,
+    "status": 1,
+    "date_of_interview": "2026-10-21",
+}
 
 
-def test_create_interview_missing_role(client):
-    payload = {
-        "company_name": "Google",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
+def _without(field):
+    return {k: v for k, v in VALID_BASE_PAYLOAD.items() if k != field}
 
 
-def test_create_interview_missing_roletype(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Engineer",
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_missing_status(client):
-    payload = {
-        "company_name": "Google",
-        "role_type": 2,
-        "role": "Backend Engineer",
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_invalid_date_format(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "21-10-2026",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_impossible_date(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-02-30",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_company_name(client):
-    payload = {
-        "company_name": 123,
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_role(client):
-    payload = {
-        "company_name": "Google",
-        "role": 123,
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_role_type(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 123,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_status(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 123,
-        "date_of_interview": "2026-10-21",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_focus_areas(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-        "focus_areas": "System Design",
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
-def test_create_interview_wrong_format_job_link(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-        "job_link": 123,
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
-
-
+# Exhaustive validation rules live in tests/unit/test_interview_create_schema.py.
+# These cases check one example per rule category end to end: the API answers
+# 422 and nothing at all is written to the database.
 @pytest.mark.parametrize(
-    "bad_question_answers",
+    "payload",
     [
-        "Explain your projects",
-        ["Explain your projects"],
-        {"question": "Explain your projects", "answer": "Golang"},
-        [{"question": 123, "answer": "Golang"}],
-        [{"question": "Explain your projects", "answer": 123}],
-        [{"question": "Explain your projects", "answer": None}],
-        [{"question": None, "answer": "Golang"}],
+        pytest.param(_without("company_name"), id="missing_required_field"),
+        pytest.param({**VALID_BASE_PAYLOAD, "company_name": 123}, id="wrong_type"),
+        pytest.param(
+            {**VALID_BASE_PAYLOAD, "date_of_interview": "2026-02-30"},
+            id="impossible_date",
+        ),
+        pytest.param({**VALID_BASE_PAYLOAD, "status": "Applied"}, id="status_as_name"),
+        pytest.param({**VALID_BASE_PAYLOAD, "role_type": 5}, id="roletype_out_of_range"),
+        pytest.param(
+            {
+                **VALID_BASE_PAYLOAD,
+                "question_answers": [
+                    {"question": "Valid question", "answer": "Valid answer"},
+                    {"question": "   ", "answer": "Blank question"},
+                ],
+            },
+            id="one_invalid_question_answer_pair",
+        ),
+        pytest.param(
+            {
+                **VALID_BASE_PAYLOAD,
+                "questions": ["q1", "q2", "q3"],
+                "answers": ["a1"],
+            },
+            id="legacy_uneven_questions_answers",
+        ),
     ],
 )
-def test_create_interview_wrong_format_question_answers(
-    client, get_test_engine, bad_question_answers
+def test_create_interview_invalid_payload_returns_422_and_writes_nothing(
+    client, get_test_engine, payload
 ):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-        "question_answers": bad_question_answers,
-    }
-
     response = client.post("/api/v1/interviews", json=payload)
 
     assert response.status_code == 422
     with Session(get_test_engine) as session:
         assert session.exec(select(Interview)).all() == []
+        assert session.exec(select(Company)).all() == []
         assert session.exec(select(InterviewQuestionAnswer)).all() == []
-
-
-def test_create_interview_wrong_format_feedback(client):
-    payload = {
-        "company_name": "Google",
-        "role": "Backend Developer",
-        "role_type": 2,
-        "status": 1,
-        "date_of_interview": "2026-10-21",
-        "feedback": 123,
-    }
-
-    response = client.post("/api/v1/interviews", json=payload)
-
-    assert response.status_code == 422
 
 
 def test_create_interview_rolls_back_on_mid_transaction_failure(
@@ -437,38 +279,6 @@ def test_all_status_and_roletype_codes(
         assert interview.role_types[0].name == expected_roletype
 
 
-@pytest.mark.parametrize("bad_status", ["Applied", "Completed", "1", 0, 5, True])
-def test_rejects_custom_or_invalid_status_input(client, bad_status):
-    response = client.post(
-        "/api/v1/interviews",
-        json={
-            "company_name": "Google",
-            "role": "SWE",
-            "role_type": 2,
-            "status": bad_status,
-            "date_of_interview": "2026-10-21",
-        },
-    )
-    assert response.status_code == 422
-
-
-@pytest.mark.parametrize(
-    "bad_roletype", ["Full Time", "Full-time", "2", 0, 5, True]
-)
-def test_rejects_custom_or_invalid_roletype_input(client, bad_roletype):
-    response = client.post(
-        "/api/v1/interviews",
-        json={
-            "company_name": "Google",
-            "role": "SWE",
-            "role_type": bad_roletype,
-            "status": 1,
-            "date_of_interview": "2026-10-21",
-        },
-    )
-    assert response.status_code == 422
-
-
 def test_status_and_roletype_models_reject_custom_strings(get_test_engine):
     with pytest.raises(ValueError):
         Status(name="CustomStatus")
@@ -528,15 +338,6 @@ def test_interview_relationships_and_cascade_delete(client, get_test_engine):
         assert len(session.exec(select(FocusArea)).all()) == 2
 
 
-QA_BASE_PAYLOAD = {
-    "company_name": "Google",
-    "role": "Backend Developer",
-    "role_type": 2,
-    "status": 2,
-    "date_of_interview": "2026-10-21",
-}
-
-
 def _stored_question_answers(engine, interview_id):
     with Session(engine) as session:
         rows = session.exec(
@@ -558,7 +359,7 @@ def test_create_interview_question_answers_keep_pairing_and_order(
     response = client.post(
         "/api/v1/interviews",
         json={
-            **QA_BASE_PAYLOAD,
+            **VALID_BASE_PAYLOAD,
             "question_answers": [
                 {"question": q, "answer": a} for q, a in pairs
             ],
@@ -575,7 +376,7 @@ def test_create_interview_question_without_answer_defaults_to_empty(
     response = client.post(
         "/api/v1/interviews",
         json={
-            **QA_BASE_PAYLOAD,
+            **VALID_BASE_PAYLOAD,
             "question_answers": [
                 {"question": "Answered question", "answer": "My answer"},
                 {"question": "Unanswered question"},
@@ -594,66 +395,10 @@ def test_create_interview_question_without_answer_defaults_to_empty(
     "extra", [{}, {"question_answers": []}], ids=["omitted", "empty_list"]
 )
 def test_create_interview_without_question_answers(client, get_test_engine, extra):
-    response = client.post("/api/v1/interviews", json={**QA_BASE_PAYLOAD, **extra})
+    response = client.post("/api/v1/interviews", json={**VALID_BASE_PAYLOAD, **extra})
 
     assert response.status_code == 201
     assert _stored_question_answers(get_test_engine, response.json()["id"]) == []
-
-
-@pytest.mark.parametrize(
-    "bad_pair",
-    [
-        {"answer": "Answer without a question"},
-        {"question": "", "answer": "Empty question"},
-        {"question": "   ", "answer": "Whitespace question"},
-        {"question": "Q", "answer": "A", "unexpected": "field"},
-    ],
-    ids=["missing_question", "empty_question", "blank_question", "extra_key"],
-)
-def test_create_interview_rejects_invalid_question_answer_pair(
-    client, get_test_engine, bad_pair
-):
-    response = client.post(
-        "/api/v1/interviews",
-        json={
-            **QA_BASE_PAYLOAD,
-            "question_answers": [
-                {"question": "Valid question", "answer": "Valid answer"},
-                bad_pair,
-            ],
-        },
-    )
-
-    assert response.status_code == 422
-    # The whole request is rejected; the valid pair must not be stored either.
-    with Session(get_test_engine) as session:
-        assert session.exec(select(Interview)).all() == []
-        assert session.exec(select(InterviewQuestionAnswer)).all() == []
-
-
-@pytest.mark.parametrize(
-    ("questions", "answers"),
-    [
-        (["q1", "q2", "q3"], ["a1"]),
-        (["q1"], ["a1", "a2", "a3"]),
-        (["q1", "q2"], []),
-        (["q1"], ["a1"]),
-    ],
-)
-def test_create_interview_rejects_legacy_questions_answers_fields(
-    client, get_test_engine, questions, answers
-):
-    # The old parallel-list format silently dropped unmatched items.
-    # It must now be rejected outright rather than ignored.
-    response = client.post(
-        "/api/v1/interviews",
-        json={**QA_BASE_PAYLOAD, "questions": questions, "answers": answers},
-    )
-
-    assert response.status_code == 422
-    with Session(get_test_engine) as session:
-        assert session.exec(select(Interview)).all() == []
-        assert session.exec(select(InterviewQuestionAnswer)).all() == []
 
 
 def test_create_interview_question_answers_rolled_back_on_failure(
@@ -678,7 +423,7 @@ def test_create_interview_question_answers_rolled_back_on_failure(
         client.post(
             "/api/v1/interviews",
             json={
-                **QA_BASE_PAYLOAD,
+                **VALID_BASE_PAYLOAD,
                 "question_answers": [
                     {"question": "q1", "answer": "a1"},
                     {"question": "q2", "answer": "a2"},
@@ -692,7 +437,7 @@ def test_create_interview_question_answers_rolled_back_on_failure(
 
 
 def test_create_interview_without_date_of_interview(client, get_test_engine):
-    payload = {k: v for k, v in QA_BASE_PAYLOAD.items() if k != "date_of_interview"}
+    payload = {k: v for k, v in VALID_BASE_PAYLOAD.items() if k != "date_of_interview"}
 
     response = client.post("/api/v1/interviews", json=payload)
 
