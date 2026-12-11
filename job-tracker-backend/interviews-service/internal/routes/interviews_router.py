@@ -1,14 +1,20 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlmodel import Session
 from internal.services.add_interview_details import add_interview_details_service
+from internal.services.get_interview_details import get_all_interview_details_service
 from internal.database.databases import get_session
 from internal.schemas.interview_create import InterviewCreate, InterviewRead
+from internal.schemas.interview_read import InterviewListResponse
 
 router = APIRouter(prefix="/api/v1/interviews", tags=["interviews"])
 
 @router.get("/")
-def get_interview_details():
-    return {"message": "Interview details retrieved successfully"}
+def get_interview_details(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    session: Session = Depends(get_session),
+) -> InterviewListResponse:
+    return get_all_interview_details_service(session, limit=limit, offset=offset)
 
 @router.post(
     "/",
