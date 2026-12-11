@@ -39,6 +39,31 @@ class InterviewCreate(SQLModel):
     question_answers: list[QuestionAnswerCreate] = Field(default_factory=list)
     feedback: str | None = None
 
+    # The NOT NULL constraints on company.name, role.name and focusarea.name do
+    # not stop an empty string, and the service strips whitespace, so "   "
+    # would be stored as "".
+    @field_validator("company_name")
+    @classmethod
+    def validate_company_name_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Company name must not be empty")
+        return v
+
+    @field_validator("role")
+    @classmethod
+    def validate_role_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Role must not be empty")
+        return v
+
+    # The list itself may be empty; each entry must name a focus area.
+    @field_validator("focus_areas")
+    @classmethod
+    def validate_focus_areas_not_blank(cls, v: list[str]) -> list[str]:
+        if any(not focus_area.strip() for focus_area in v):
+            raise ValueError("Focus areas must not contain empty values")
+        return v
+
     @field_validator("role_type", "status", mode="before")
     @classmethod
     def validate_strict_int(cls, v: Any) -> Any:

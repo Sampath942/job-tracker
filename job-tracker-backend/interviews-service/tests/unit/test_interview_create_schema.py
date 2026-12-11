@@ -86,6 +86,47 @@ def test_wrong_field_type(field, value):
     assert any(loc[0] == field for loc in _error_locations(exc_info))
 
 
+@pytest.mark.parametrize("blank", ["", " ", "\t\n"])
+def test_blank_company_name_is_rejected(blank):
+    with pytest.raises(ValidationError, match="Company name must not be empty") as exc_info:
+        InterviewCreate.model_validate({**VALID_PAYLOAD, "company_name": blank})
+
+    assert ("company_name",) in _error_locations(exc_info)
+
+
+def test_company_name_is_not_modified_by_validation():
+    interview = InterviewCreate.model_validate({**VALID_PAYLOAD, "company_name": "  Google  "})
+
+    assert interview.company_name == "  Google  "
+
+
+@pytest.mark.parametrize("blank", ["", " ", "\t\n"])
+def test_blank_role_is_rejected(blank):
+    with pytest.raises(ValidationError, match="Role must not be empty") as exc_info:
+        InterviewCreate.model_validate({**VALID_PAYLOAD, "role": blank})
+
+    assert ("role",) in _error_locations(exc_info)
+
+
+@pytest.mark.parametrize(
+    "focus_areas",
+    [[""], [" "], ["Go", "\t\n"], ["", "PostgreSQL"]],
+)
+def test_blank_focus_area_is_rejected(focus_areas):
+    with pytest.raises(
+        ValidationError, match="Focus areas must not contain empty values"
+    ) as exc_info:
+        InterviewCreate.model_validate({**VALID_PAYLOAD, "focus_areas": focus_areas})
+
+    assert ("focus_areas",) in _error_locations(exc_info)
+
+
+def test_empty_focus_area_list_is_allowed():
+    interview = InterviewCreate.model_validate({**VALID_PAYLOAD, "focus_areas": []})
+
+    assert interview.focus_areas == []
+
+
 @pytest.mark.parametrize("unknown_field", ["questions", "answers", "companyName"])
 def test_unknown_fields_are_rejected(unknown_field):
     with pytest.raises(ValidationError) as exc_info:
