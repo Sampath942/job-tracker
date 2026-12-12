@@ -9,6 +9,8 @@ from internal.services.get_interview_details import (
 from internal.database.databases import get_session
 from internal.schemas.interview_create import InterviewCreate, InterviewRead
 from internal.schemas.interview_read import InterviewDetailRead, InterviewListResponse
+from internal.schemas.interview_update import InterviewUpdate
+from internal.services.update_interview_details import update_interview_details_service
 
 router = APIRouter(prefix="/api/v1/interviews", tags=["interviews"])
 
@@ -39,8 +41,17 @@ def add_interview_details(interview_create: InterviewCreate, session: Session = 
     return add_interview_details_service(interview_create, session)
 
 @router.patch("/{interview_id}")
-def update_interview_details(interview_id: int, q: str | None = None):
-    return {"message": "Interview details updated successfully"}
+def update_interview_details(
+    interview_id: int,
+    interview_update: InterviewUpdate,
+    session: Session = Depends(get_session),
+) -> InterviewDetailRead:
+    try:
+        return update_interview_details_service(session, interview_id, interview_update)
+    except InterviewNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Interview not found"
+        ) from error
 
 @router.delete("/{interview_id}")
 def delete_intervew_details(interview_id: int, q: str | None = None):
