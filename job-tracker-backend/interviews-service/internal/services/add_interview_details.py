@@ -16,10 +16,7 @@ from internal.repository.role_repository import get_or_create_role
 from internal.repository.roletype_repository import get_or_create_roletype
 from internal.repository.status_repository import get_or_create_status
 from internal.schemas.interview_create import InterviewCreate, InterviewRead
-
-
-def to_lowercase(data: str) -> str:
-    return data.strip().lower()
+from internal.services.normalize import to_lowercase
 
 
 def add_interview_details_service(

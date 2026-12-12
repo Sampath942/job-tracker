@@ -6,6 +6,11 @@ from sqlmodel import Field, SQLModel
 
 from internal.models.roletype import RoleTypeCode
 from internal.models.status import StatusCode
+from internal.schemas.validators import (
+    ensure_no_blank_items,
+    ensure_not_blank,
+    ensure_strict_int,
+)
 
 
 class QuestionAnswerCreate(SQLModel):
@@ -18,9 +23,7 @@ class QuestionAnswerCreate(SQLModel):
     @field_validator("question")
     @classmethod
     def validate_question_not_blank(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Question must not be empty")
-        return v
+        return ensure_not_blank(v, "Question")
 
 
 class InterviewCreate(SQLModel):
@@ -39,37 +42,25 @@ class InterviewCreate(SQLModel):
     question_answers: list[QuestionAnswerCreate] = Field(default_factory=list)
     feedback: str | None = None
 
-    # The NOT NULL constraints on company.name, role.name and focusarea.name do
-    # not stop an empty string, and the service strips whitespace, so "   "
-    # would be stored as "".
     @field_validator("company_name")
     @classmethod
     def validate_company_name_not_blank(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Company name must not be empty")
-        return v
+        return ensure_not_blank(v, "Company name")
 
     @field_validator("role")
     @classmethod
     def validate_role_not_blank(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Role must not be empty")
-        return v
+        return ensure_not_blank(v, "Role")
 
-    # The list itself may be empty; each entry must name a focus area.
     @field_validator("focus_areas")
     @classmethod
     def validate_focus_areas_not_blank(cls, v: list[str]) -> list[str]:
-        if any(not focus_area.strip() for focus_area in v):
-            raise ValueError("Focus areas must not contain empty values")
-        return v
+        return ensure_no_blank_items(v, "Focus areas")
 
     @field_validator("role_type", "status", mode="before")
     @classmethod
     def validate_strict_int(cls, v: Any) -> Any:
-        if isinstance(v, bool) or not isinstance(v, int):
-            raise ValueError("Must be an integer between 1 and 4")
-        return v
+        return ensure_strict_int(v)
 
 
 class InterviewRead(SQLModel):
