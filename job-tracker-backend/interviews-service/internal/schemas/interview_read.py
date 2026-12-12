@@ -17,3 +17,22 @@ class InterviewListResponse(SQLModel):
     total: int
     limit: int
     offset: int
+
+
+class QuestionAnswerRead(SQLModel):
+    id: int
+    question: str
+    answer: str
+
+
+class InterviewDetailRead(SQLModel):
+    id: int
+    company_name: str
+    role: str
+    role_types: list[RoleTypeEnum]
+    status: StatusEnum
+    focus_areas: list[str]
+    job_link: str | None
+    date_of_interview: date | None
+    feedback: str | None
+    question_answers: list[QuestionAnswerRead]

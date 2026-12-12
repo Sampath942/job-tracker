@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session
 from internal.services.add_interview_details import add_interview_details_service
-from internal.services.get_interview_details import get_all_interview_details_service
+from internal.services.exceptions import InterviewNotFoundError
+from internal.services.get_interview_details import (
+    get_all_interview_details_service,
+    get_interview_details_service,
+)
 from internal.database.databases import get_session
 from internal.schemas.interview_create import InterviewCreate, InterviewRead
-from internal.schemas.interview_read import InterviewListResponse
+from internal.schemas.interview_read import InterviewDetailRead, InterviewListResponse
 
 router = APIRouter(prefix="/api/v1/interviews", tags=["interviews"])
 
@@ -15,6 +19,17 @@ def get_interview_details(
     session: Session = Depends(get_session),
 ) -> InterviewListResponse:
     return get_all_interview_details_service(session, limit=limit, offset=offset)
+
+@router.get("/{interview_id}")
+def get_interview(
+    interview_id: int, session: Session = Depends(get_session)
+) -> InterviewDetailRead:
+    try:
+        return get_interview_details_service(session, interview_id)
+    except InterviewNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Interview not found"
+        ) from error
 
 @router.post(
     "/",
