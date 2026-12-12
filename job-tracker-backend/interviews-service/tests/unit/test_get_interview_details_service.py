@@ -1,4 +1,4 @@
-"""Unit tests for the list-interviews service and its mappers.
+"""Unit tests for the get-interview services and their mappers.
 
 Rows and models are built in memory and the repository functions are mocked,
 so no database is needed. The real queries are covered by the integration
@@ -21,8 +21,11 @@ from internal.models.role import Role
 from internal.models.roletype import RoleType, RoleTypeEnum
 from internal.models.status import Status, StatusEnum
 from internal.schemas.interview_read import InterviewListResponse
+from internal.services.exceptions import InterviewNotFoundError
 from internal.services.get_interview_details import (
     get_all_interview_details_service,
+    get_interview_details_service,
+    to_interview_detail,
     to_interview_summary,
 )
 
@@ -106,3 +109,64 @@ def test_service_with_no_interviews_returns_empty_list(monkeypatch):
 
     assert result.items == []
     assert result.total == 0
+
+
+def test_to_interview_detail_maps_every_field_in_a_stable_order():
+    detail = to_interview_detail(make_interview())
+
+    assert detail.model_dump(mode="json") == {
+        "id": 7,
+        "company_name": "example corp",
+        "role": "backend developer",
+        "role_types": ["Full Time"],
+        "status": "Selected",
+        "focus_areas": ["go", "postgresql"],
+        "job_link": "https://example.com/jobs/7",
+        "date_of_interview": "2026-10-21",
+        "feedback": "Went well",
+        "question_answers": [
+            {"id": 10, "question": "First", "answer": "A"},
+            {"id": 11, "question": "Second", "answer": ""},
+        ],
+    }
+
+
+def test_to_interview_detail_with_only_required_fields():
+    detail = to_interview_detail(
+        make_interview(
+            job_link=None,
+            date_of_interview=None,
+            feedback=None,
+            focus_areas=[],
+            question_answers=[],
+        )
+    )
+
+    assert detail.job_link is None
+    assert detail.date_of_interview is None
+    assert detail.feedback is None
+    assert detail.focus_areas == []
+    assert detail.question_answers == []
+
+
+def test_get_interview_service_returns_the_mapped_interview(monkeypatch):
+    session = MagicMock(spec=Session)
+    get = MagicMock(return_value=make_interview())
+    monkeypatch.setattr(service_module, "get_interview_with_details", get)
+
+    result = get_interview_details_service(session, interview_id=7)
+
+    assert result.id == 7
+    assert result.company_name == "example corp"
+    get.assert_called_once_with(session, 7)
+
+
+def test_get_interview_service_raises_when_interview_is_missing(monkeypatch):
+    monkeypatch.setattr(
+        service_module, "get_interview_with_details", MagicMock(return_value=None)
+    )
+
+    with pytest.raises(InterviewNotFoundError) as excinfo:
+        get_interview_details_service(MagicMock(spec=Session), interview_id=99)
+
+    assert excinfo.value.interview_id == 99
