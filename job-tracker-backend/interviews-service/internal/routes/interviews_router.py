@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session
 from internal.services.add_interview_details import add_interview_details_service
+from internal.services.delete_interview_details import delete_interview_details_service
 from internal.services.exceptions import InterviewNotFoundError
 from internal.services.get_interview_details import (
     get_all_interview_details_service,
@@ -53,10 +54,14 @@ def update_interview_details(
             status_code=status.HTTP_404_NOT_FOUND, detail="Interview not found"
         ) from error
 
-@router.delete("/{interview_id}")
-def delete_intervew_details(interview_id: int, q: str | None = None):
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Deleting interviews is not implemented yet",
-    )
+@router.delete("/{interview_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_interview_details(
+    interview_id: int, session: Session = Depends(get_session)
+) -> None:
+    try:
+        delete_interview_details_service(session, interview_id)
+    except InterviewNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Interview not found"
+        ) from error
 

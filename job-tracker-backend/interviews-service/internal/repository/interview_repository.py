@@ -3,7 +3,7 @@ from datetime import date
 
 from sqlalchemy import Row
 from sqlalchemy.orm import joinedload, selectinload
-from sqlmodel import Session, col, func, select
+from sqlmodel import Session, col, delete, func, select
 
 from internal.models.company import Company
 from internal.models.interviews import Interview
@@ -69,3 +69,11 @@ def get_interview_with_details(session: Session, interview_id: int) -> Interview
         .options(*INTERVIEW_DETAIL_LOAD_OPTIONS)
     )
     return session.exec(statement).first()
+
+
+def delete_interview(session: Session, interview_id: int) -> bool:
+    """Delete the interview and return whether it existed."""
+    # The foreign keys to interview are ON DELETE CASCADE, so the database also
+    # removes the question/answer, role type and focus area link rows.
+    statement = delete(Interview).where(col(Interview.id) == interview_id)
+    return session.exec(statement).rowcount > 0
