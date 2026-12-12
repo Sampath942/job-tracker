@@ -55,5 +55,8 @@ def update_interview_details(
 
 @router.delete("/{interview_id}")
 def delete_intervew_details(interview_id: int, q: str | None = None):
-    return {"message": "Interview details deleted successfully"}
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Deleting interviews is not implemented yet",
+    )
 
