@@ -14,7 +14,7 @@ from internal.schemas.interview_read import InterviewDetailRead
 from internal.schemas.interview_update import InterviewUpdate
 from internal.services.exceptions import InterviewNotFoundError
 from internal.services.get_interview_details import to_interview_detail
-from internal.services.normalize import to_lowercase
+from internal.services.normalize import to_lowercase, unique_lowercase
 
 # Columns stored on the interview row itself; they are copied as sent,
 # including null.
@@ -90,12 +90,8 @@ def update_interview_details_service(
 
 
 def replace_focus_areas(session: Session, names: list[str]) -> list[FocusArea]:
-    # Normalise first so "Go" and " go " count as the same focus area, and
-    # keep the first occurrence only: there is no unique constraint on
-    # (interview_id, focusarea_id) to stop a duplicate link row.
-    unique_names = list(dict.fromkeys(to_lowercase(name) for name in names))
     return [
         get_or_create_focus_area(session=session, focus_area_name=name)
-        for name in unique_names
+        for name in unique_lowercase(names)
     ]
 
