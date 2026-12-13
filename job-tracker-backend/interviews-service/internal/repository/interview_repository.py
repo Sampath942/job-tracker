@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date
 
 from sqlalchemy import Row
@@ -7,6 +7,7 @@ from sqlmodel import Session, col, delete, func, select
 
 from internal.models.company import Company
 from internal.models.interviews import Interview
+from internal.models.role import Role
 from internal.models.status import Status, StatusEnum
 
 # Used by the single-interview endpoint (GET /{interview_id}), which returns
@@ -60,6 +61,26 @@ def list_interview_summaries(
 def count_interviews(session: Session) -> int:
     statement = select(func.count()).select_from(Interview)
     return session.exec(statement).one()
+
+
+def list_duplicate_keys(
+    session: Session, company_names: Collection[str]
+) -> Sequence[Row[tuple[int, str, str, date | None, str | None]]]:
+    """Return the fields that identify a duplicate, for the given companies."""
+    statement = (
+        select(
+            col(Interview.id).label("id"),
+            col(Company.name).label("company_name"),
+            col(Role.name).label("role"),
+            col(Interview.date_of_interview).label("date_of_interview"),
+            col(Interview.job_link).label("job_link"),
+        )
+        .join(Company, col(Interview.company_id) == col(Company.id))
+        .join(Role, col(Interview.role_id) == col(Role.id))
+        .where(col(Company.name).in_(company_names))
+        .order_by(col(Interview.id))
+    )
+    return session.exec(statement).all()
 
 
 def get_interview_with_details(session: Session, interview_id: int) -> Interview | None:
