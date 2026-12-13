@@ -10,7 +10,7 @@ def to_lowercase(data: str) -> str:
 def unique_lowercase(names: list[str]) -> list[str]:
     """Normalise the names and keep the first occurrence of each.
 
-    "Go" and " go " are the same focus area, and there is no unique constraint
-    on (interview_id, focusarea_id) to stop a duplicate link row.
+    "Go" and " go " are the same focus area, and the unique constraint on
+    (interview_id, focusarea_id) rejects a second link row for it.
     """
     return list(dict.fromkeys(to_lowercase(name) for name in names))
