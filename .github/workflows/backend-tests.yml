@@ -61,6 +61,10 @@ jobs:
       - name: Apply migrations
         run: uv run --no-sync alembic upgrade head
 
+      # Fails if a model was changed without a migration for it.
+      - name: Check models match migrations
+        run: uv run --no-sync alembic check
+
       - name: Run unit tests
         run: uv run --no-sync pytest -m unit
 
