@@ -1,6 +1,17 @@
+import os
 from pathlib import Path
 
 import pytest
+
+# Set before any test imports the app, because environment variables win over
+# the .env file: tests must not depend on a developer's settings, and must never
+# reach their real database. Integration tests connect through DATABASE_URL.
+os.environ["API_KEY"] = "test-api-key-0123456789-0123456789"
+os.environ["POSTGRESQL_CONNECTION_STRING"] = (
+    "postgresql+psycopg://unused:unused@localhost:1/unused"
+)
+os.environ["CORS_ALLOWED_ORIGINS"] = ""
+os.environ["ENABLE_DOCS"] = "false"
 
 TESTS_DIR = Path(__file__).parent
 
