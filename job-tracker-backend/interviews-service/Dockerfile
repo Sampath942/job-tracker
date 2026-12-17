@@ -44,10 +44,16 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
+# Cloud hosts handle HTTPS in a proxy and forward plain HTTP. Trusting the
+# proxy's headers keeps the app's redirects on https://. The proxy's address is
+# not fixed, hence "*"; this is fine while nothing relies on the client's IP.
+ENV FORWARDED_ALLOW_IPS="*"
+
 USER app
 
 EXPOSE 8000
 
-# The database connection comes from the POSTGRESQL_CONNECTION_STRING
-# environment variable (no .env file is copied into the image).
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Configuration comes from environment variables, listed in .env.example (no
+# .env file is copied into the image). Hosts such as Render and Cloud Run choose
+# the port through PORT. "exec" lets uvicorn receive the stop signal directly.
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]

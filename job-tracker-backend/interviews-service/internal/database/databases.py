@@ -9,6 +9,10 @@ from internal.config.config import settings
 engine = create_engine(
     settings.postgresql_connection_string,
     pool_pre_ping=True,
+    # Fail a request instead of hanging when the database is unreachable.
+    connect_args={"connect_timeout": 10},
+    # Keep interview details out of the error logs.
+    hide_parameters=True,
 )
 
 

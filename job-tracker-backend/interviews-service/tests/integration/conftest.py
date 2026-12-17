@@ -48,7 +48,9 @@ def clean_test_database(get_test_engine: Engine) -> Generator[None, None, None]:
 @pytest.fixture
 def client(get_test_engine: Engine) -> Generator[TestClient, None, None]:
     # Imported here because main -> routes -> database loads the app settings.
+    from internal.config.config import settings
     from internal.database.databases import get_session
+    from internal.security.api_key import API_KEY_HEADER
     from main import app
 
     def override_get_session() -> Generator[Session, None, None]:
@@ -58,7 +60,8 @@ def client(get_test_engine: Engine) -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_session] = override_get_session
 
     try:
-        with TestClient(app) as test_client:
+        headers = {API_KEY_HEADER: settings.api_key.get_secret_value()}
+        with TestClient(app, headers=headers) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_session, None)
