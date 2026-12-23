@@ -1,11 +1,6 @@
-type Interview = {
-  id: number;
-  company_name: string;
-  status: string;
-  date_of_interview: string | null;
-};
+import type { InterviewSummary } from "../types/interview";
 
-export default function InterviewTable({ interviews }: { interviews: Interview[] }) {
+export default function InterviewTable({ interviews }: { interviews: InterviewSummary[] }) {
   return (
     <table>
       <thead>
