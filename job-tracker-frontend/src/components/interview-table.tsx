@@ -1,4 +1,4 @@
-import type { InterviewSummary } from "../types/interview";
+import type { InterviewSummary } from "@/types/interview";
 
 export default function InterviewTable({ interviews }: { interviews: InterviewSummary[] }) {
   return (

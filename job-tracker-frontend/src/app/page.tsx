@@ -1,5 +1,5 @@
-import InterviewTable from "../components/interview-table";
-import type { InterviewSummary } from "../types/interview";
+import InterviewTable from "@/components/interview-table";
+import type { InterviewSummary } from "@/types/interview";
 
 // Fake data for now. Step 10 replaces it with data from your backend.
 const interviews: InterviewSummary[] = [
