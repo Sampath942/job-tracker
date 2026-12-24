@@ -1,0 +1,2 @@
+/* Loads Tailwind: its base styles and every utility class (bg-zinc-100, p-6, ...). */
+@import "tailwindcss";
