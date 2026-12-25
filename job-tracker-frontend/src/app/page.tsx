@@ -1,4 +1,5 @@
 import InterviewTable from "@/components/interview-table";
+import { Button } from "@/components/ui/button";
 import type { InterviewSummary } from "@/types/interview";
 
 // Fake data for now. Step 10 replaces it with data from your backend.
@@ -12,6 +13,7 @@ export default function HomePage() {
   return (
     <main className="mx-auto max-w-6xl px-6 py-8">
       <h1 className="mb-6 text-2xl font-bold">Job Tracker</h1>
+      <Button className="mb-6 rounded-full">Add Application</Button>
       <InterviewTable interviews={interviews} />
     </main>
   );
