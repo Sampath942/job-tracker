@@ -15,7 +15,7 @@ export default function InterviewTable({ interviews }: { interviews: InterviewSu
           <tr key={interview.id}>
             <td>{interview.company_name}</td>
             <td>{interview.status}</td>
-            <td>{interview.date_of_interview ?? "Not scheduled"}</td>
+            <td className="font-mono">{interview.date_of_interview ?? "Not scheduled"}</td>
           </tr>
         ))}
       </tbody>

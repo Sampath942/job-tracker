@@ -8,6 +8,8 @@
 /* Turns the variables below into Tailwind classes: --color-primary -> bg-primary, text-primary...
    Only what the shadcn Button uses. Add more when a new component needs them. */
 @theme inline {
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
@@ -27,7 +29,7 @@
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --primary: oklch(0.53 0.207 22.3); /* crimson #c8102e, the design's accent colour */
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
